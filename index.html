@@ -38,7 +38,7 @@
         const load = window.fetch.bind(window);
         async function open(path) {
           const id = [...new Uint8Array(await S.sign('HMAC', names, te.encode(path)))].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join(''); let r;
-          for (let i = 0; ; i++) try { r = await load(`${HOME}d/${id}`); if (r.ok || r.status === 404) break; throw new Error(r.status); } catch (e) { if (i > 2) throw e; await new Promise((o) => setTimeout(o, 700 * (i + 1))); } // a weak connection gets three more tries
+          for (let i = 0; ; i++) try { r = await load(`${HOME}d/${id}`, /\.(js|html|css|json)$/.test(path) ? { cache: 'no-cache' } : undefined); if (r.ok || r.status === 404) break; throw new Error(r.status); } catch (e) { if (i > 2) throw e; await new Promise((o) => setTimeout(o, 700 * (i + 1))); } // a weak connection gets three more tries
           if (!r.ok) throw new Error('missing'); const b = await r.arrayBuffer(); return S.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12), additionalData: te.encode(path) }, files, new Uint8Array(b, 12));
         }
         const text = async (p) => new TextDecoder().decode(await open(p)), blob = async (p) => new Blob([await open(p)], { type: TYPE[p.split('.').pop()] || '' }), url = async (p) => URL.createObjectURL(await blob(p)), ours = (v) => typeof v === 'string' && !/^([a-z]+:|\/|$)/i.test(v) && v.split(/[?#]/)[0];
