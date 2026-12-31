@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>My Mayil’s Book of Magic</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#1a100b" />
+    <meta property="og:title" content="My Mayil’s Book of Magic" />
+    <meta property="og:description" content="A little birthday book, with a lot of magic." />
+    <meta property="og:image" content="https://chiamsimon97.github.io/my-mayils-book-of-magic/our-story/mayil.jpg" />
+    <link rel="icon" href="/my-mayils-book-of-magic/our-story/icon.png" />
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body { display: grid; place-content: center; justify-items: center; gap: 14px; background: radial-gradient(90% 80% at 50% 40%, #3b2417, #1a100b); color: #f7e7cf; font: 19px/1.45 Georgia, 'Times New Roman', serif; text-align: center; padding: 24px; box-sizing: border-box; }
+      img { width: min(46vw, 210px); }
+      p { margin: 0; max-width: 25em; }
+      img.go { animation: b 2.4s ease-in-out infinite; }
+      @keyframes b { 50% { transform: translateY(-7px) rotate(-1.5deg); } }
+      @media (prefers-reduced-motion: reduce) { img.go { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <img src="/my-mayils-book-of-magic/our-story/icon.png" alt="" class="go" />
+    <p id="say" role="status">Opening your book…</p>
+    <script>
+      // Every file of the album is locked. The key is the last part of the link; browsers never send that part to a server.
+      (async () => {
+        const HOME = "/my-mayils-book-of-magic/our-story/", te = new TextEncoder(), S = window.crypto?.subtle, stop = (t) => { document.querySelector('#say').textContent = t; document.querySelector('img').className = ''; };
+        const TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', webp: 'image/webp', jpg: 'image/jpeg', woff2: 'font/woff2', mp3: 'audio/mpeg', mp4: 'video/mp4' };
+        let key = (/[#&]k=([\w-]{22})/.exec(location.hash) || [])[1], files, names;
+        try { key ||= localStorage.getItem('our-story-key'); } catch {}
+        if (!key) return stop('This book opens only with its own link. Please use the full link you were given.');
+        if (!S) return stop('Please open this link in Safari or Chrome.');
+        const base = await S.importKey('raw', Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), 'HKDF', false, ['deriveKey']), part = (n) => ({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('mayil'), info: te.encode(n) });
+        files = await S.deriveKey(part('file'), base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); names = await S.deriveKey(part('name'), base, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']);
+        const load = window.fetch.bind(window);
+        async function open(path) {
+          const id = [...new Uint8Array(await S.sign('HMAC', names, te.encode(path)))].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join(''); let r;
+          for (let i = 0; ; i++) try { r = await load(`${HOME}d/${id}`, /\.(js|html|css|json)$/.test(path) ? { cache: 'no-cache' } : undefined); if (r.ok || r.status === 404) break; throw new Error(r.status); } catch (e) { if (i > 2) throw e; await new Promise((o) => setTimeout(o, 700 * (i + 1))); } // a weak connection gets three more tries
+          if (!r.ok) throw new Error('missing'); const b = await r.arrayBuffer(); return S.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b, 0, 12), additionalData: te.encode(path) }, files, new Uint8Array(b, 12));
+        }
+        const text = async (p) => new TextDecoder().decode(await open(p)), blob = async (p) => new Blob([await open(p)], { type: TYPE[p.split('.').pop()] || '' }), url = async (p) => URL.createObjectURL(await blob(p)), ours = (v) => typeof v === 'string' && !/^([a-z]+:|\/|$)/i.test(v) && v.split(/[?#]/)[0];
+        try { if ((await text('hello')) !== 'mayil') throw 0; } catch (e) { return stop(e instanceof TypeError ? 'Something went wrong. Please check the internet and open the link again.' : 'This link is not complete. Please copy the whole link and try again.'); }
+        try { localStorage.setItem('our-story-key', key); } catch {}
+        try {
+          // from here on, pictures, songs and lists are unlocked the moment the album asks for them
+          const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+          Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get: src.get, set(v) { const p = ours(v); if (!p) return src.set.call(this, v); const turn = (this._t = (this._t || 0) + 1); url(p).then((u) => { if (this._t === turn) src.set.call(this, u); setTimeout(() => URL.revokeObjectURL(u), 20000); }, () => this.dispatchEvent(new Event('error'))); } });
+          window.fetch = (v, o) => { const p = ours(v); return p ? blob(p).then((b) => new Response(b), () => new Response('', { status: 404 })) : load(v, o); };
+          const [html, css] = await Promise.all([text('index.html'), text('style.css')]), doc = new DOMParser().parseFromString(html, 'text/html'), start = doc.querySelector('script:not([src])').textContent; doc.querySelectorAll('script').forEach((s) => s.remove());
+          const fonts = [...new Set([...css.matchAll(/url\((fonts\/[^)]+)\)/g)].map((m) => m[1]))], at = await Promise.all(fonts.map(url)), style = document.createElement('style'); style.textContent = fonts.reduce((c, f, i) => c.replaceAll(`url(${f})`, `url(${at[i]})`), css);
+          const later = [...doc.querySelectorAll('img[src]')].map((e) => { const p = e.getAttribute('src'); e.removeAttribute('src'); e.dataset.p = p; return p; }); doc.querySelector('video')?.removeAttribute('src');
+          document.querySelector('style').replaceWith(style); document.body.innerHTML = doc.body.innerHTML; document.querySelectorAll('img[data-p]').forEach((e) => (e.src = e.dataset.p));
+          const list = await (async () => { let got; const run = new Function('add', start.replace(/const add = [\s\S]*?\n {8}add\(/, 'add(')); run((l) => (got = l)); return got; })(), code = await Promise.all(list.map(url));
+          for (const u of code) { const e = document.createElement('script'); e.src = u; e.async = false; document.body.append(e); }
+        } catch (e) { console.error(e); document.body.innerHTML = '<p style="color:#f7e7cf;font:19px Georgia;text-align:center;padding:40vh 24px">Something went wrong. Please check the internet and open the link again.</p>'; }
+      })();
+    </script>
+  </body>
+</html>
